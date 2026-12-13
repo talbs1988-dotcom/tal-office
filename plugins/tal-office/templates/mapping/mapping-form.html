@@ -230,7 +230,7 @@
       <div class="cta">
         <button class="go" onclick="copyAll()">סיימתי — תיקח את אלה ←</button>
         <div class="done" id="done">
-          ✓ הועתק! מדביקים ל-Claude (במק Cmd+V, בווינדוס Ctrl+V), והוא יבנה לך את מפת העסק.
+          ✓ הועתק! מדביקים ל-Claude (במק Cmd+V, בווינדוס Ctrl+V), והוא יבנה לך את אבחון העסק.
         </div>
         <div class="note">
           לוחצים → מועתק → מדביקים ל-Claude → הוא לוקח את המשימות ומתחיל לעבוד.
@@ -358,7 +358,7 @@
 
       function copyAll() {
         let t =
-          "המיפוי שלי (מפת העסק, /office-map): אלה המשימות שלי. תנתח אותן ותבנה לי את מפת העסק.\n\n";
+          "המיפוי שלי (אבחון העסק, /office-scan): אלה המשימות שלי. תנתח אותן ותבנה לי את אבחון העסק.\n\n";
         SECTIONS.forEach((s) => {
           let lines = [];
           document.querySelectorAll("#s-" + s[0] + " .row").forEach((r) => {

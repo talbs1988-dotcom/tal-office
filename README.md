@@ -10,9 +10,9 @@
 
 1. בוחרים תיקייה כלשהי מתחת לתיבת ההודעה (Open folder…), ומדביקים בשיחה:
 
-   > תוסיף לקובץ ההגדרות של קלוד ברמת המשתמש (במק `~/.claude/settings.json`, בווינדוס `%USERPROFILE%\.claude\settings.json`) את שני הדברים האלה, בלי למחוק שום דבר שכבר יש בו: תחת `extraKnownMarketplaces` את `"tal-office": {"source": {"source": "github", "repo": "talbs1988-dotcom/tal-office"}}`, ותחת `enabledPlugins` את `"tal-office@tal-office": true`. אם הקובץ לא קיים, תיצור אותו. בסוף תקרא את הקובץ שוב ותראה לי שהוא JSON תקין.
+   > תוסיף לקובץ ההגדרות של קלוד ברמת המשתמש (במק `~/.claude/settings.json`, בווינדוס `%USERPROFILE%\.claude\settings.json`) שני מפתחות: תחת extraKnownMarketplaces את "tal-office": {"source": {"source": "github", "repo": "talbs1988-dotcom/tal-office"}}, ותחת enabledPlugins את "tal-office@tal-office": true. תערוך את הקובץ רק עם הכלי Edit, ותכניס רק את שני המפתחות האלה. אל תכתוב את הקובץ מחדש ואל תשנה בו שום דבר אחר. אם הקובץ לא קיים, תיצור אותו רק עם שני המפתחות. אל תציג לי את תוכן הקובץ. בסוף תבדוק שהקובץ תקין: במק עם jq empty ~/.claude/settings.json, בווינדוס עם Get-Content "$env:USERPROFILE\.claude\settings.json" -Raw | ConvertFrom-Json | Out-Null. תגיד לי רק "תקין" או את השגיאה. אם אין jq במחשב, תגיד שלא הצלחת לבדוק.
 
-2. פותחים שיחה חדשה ומקלידים `/office-start`. לא מופיע? לוחצים **+** ליד תיבת ההודעה ← **Add plugins** (או **Plugins** ← **Browse plugins**) ← `tal-office` ← מתקינים למשתמש. ופותחים שוב שיחה חדשה.
+2. פותחים שיחה חדשה ומקלידים `/`. רואים `office-start`? מצוין. לא מופיע? מחכים חצי דקה ומקלידים `/` שוב. עדיין לא? סוגרים את האפליקציה לגמרי ופותחים מחדש. עדיין לא? פרומפט הגיבוי שבחומרי הסדנה.
 
 **ב-VS Code** (בחלון של Claude Code): מקלידים `/plugins` ← לשונית Marketplaces ← מוסיפים `talbs1988-dotcom/tal-office` ← לשונית Plugins ← `tal-office` ← Install for you.
 

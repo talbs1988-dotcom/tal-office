@@ -416,11 +416,81 @@ test("החיבורים שייכים לתיקייה: .mcp.json ריק ותקין,
   const c = read(join(OFFICE, "CLAUDE.md"));
   assert.ok(c.includes("## מערכות נוספות בעסק"));
   assert.ok(c.includes("`.mcp.json`"));
-  assert.ok(c.includes("${NAME}"), "מפתח רק כהפניה");
+  assert.ok(!c.includes("${"), "המנגנון ${NAME} לא עובד, ולא מלמדים אותו");
+  assert.ok(c.includes("מפגש 3"), "איך מפתח מגיע לחיבור: מפגש 3");
   assert.ok(read(join(OFFICE, "AGENTS.md")).includes(".mcp.json"));
 });
 
 test("אישי מול עסק: משפט אחד בהקמה וב-CLAUDE.md", () => {
   assert.ok(skill("office-start").includes("~/.claude/CLAUDE.md"));
   assert.ok(read(join(OFFICE, "CLAUDE.md")).includes("~/.claude/CLAUDE.md"));
+});
+
+test("תכניס למוח: כל קובץ עובר בהעברה אמיתית, בלי כתיבה מחדש ובלי מחיקה", () => {
+  const b = skill("office-brain");
+  assert.ok(b.includes("`mv '<מקור>' '<יעד>'`") && b.includes("Move-Item -LiteralPath"));
+  assert.ok(b.includes("לא `mv -n`"), "mv עם דגל מקפיץ חלון על כל קובץ");
+  assert.ok(!b.includes("Write לנתיב החדש"), "עדיין מקליד קבצים מחדש");
+  assert.ok(!/מוחקים את המקור/.test(b), "עדיין מוחק את המקור");
+  assert.ok(b.includes("כל קובץ מכל סוג"));
+  assert.ok(b.includes("textutil -convert txt -stdout"), "אין דרך לקרוא Word");
+  assert.ok(b.includes("לא נקרא, מומלץ לשמור כ-PDF"));
+  assert.ok(b.includes("open inbox") && b.includes("explorer inbox"));
+  const c = read(join(OFFICE, "CLAUDE.md"));
+  assert.ok(c.includes("`mv` בלי דגלים"), "גם בלי הפלאגין, תכניס למוח מעביר ולא מקליד");
+  const biz = skill("office-business");
+  assert.ok(!biz.includes("קוראים, כותבים בארכיון"), "הארכיון עדיין מקליד מחדש");
+});
+
+test("השם תעודת הזהות: בלי כרטיס העסק בשום דבר שהמשתתף רואה", () => {
+  for (const p of [
+    ...walk(SKILLS),
+    ...walk(TEMPLATES),
+    join(PLUGIN, "references/basics.md"),
+    join(ROOT, "scripts/build-fallback-prompt.py"),
+  ]) {
+    const t = read(p);
+    assert.ok(!/כרטיס העסק|כרטיס קצר|המשרד ממולא/.test(t), `${relative(ROOT, p)}: שם ישן`);
+  }
+  assert.ok(skill("office-business").includes("> איך נוח לכם לבנות את תעודת הזהות?"));
+});
+
+test("ההקמה: חלונות האישור מוכרזים כמה, ו-git במק רק אחרי xcode-select", () => {
+  const start = skill("office-start");
+  assert.ok(!start.includes("בסוף ייפתח עוד חלון"), "עדיין מבטיח חלון אחד");
+  assert.ok(start.includes("עד ארבעה"));
+  assert.ok(start.indexOf("xcode-select -p") > -1);
+  assert.ok(start.indexOf("xcode-select -p") < start.indexOf("git --version"));
+  assert.ok(start.includes("לא מריצים שום פקודת git"));
+  assert.ok(!start.includes("${"));
+  const fb = read(join(ROOT, "scripts/build-fallback-prompt.py"));
+  assert.ok(fb.includes("xcode-select -p") && fb.includes("עד ארבעה"));
+  assert.ok(fb.includes("/office-business") && fb.includes("/office-map"));
+});
+
+test("מפת תהליך: תהליך חדש נכנס לשתי המפות, ונבחר צעד ירוק ראשון", () => {
+  const m = skill("office-map");
+  assert.ok(m.includes("**בשני מקומות**"));
+  assert.ok(m.includes("מתוך <המספר החדש>"));
+  assert.ok(m.includes("**הצעד הירוק הראשון.**"));
+  assert.ok(m.includes("אין אף צעד 🟢"));
+});
+
+test("מעבר מדמו לעסק: לא מוחקים פרויקטים, מאפסים פוקוס, מעבירים החלטות לארכיון", () => {
+  const biz = skill("office-business");
+  assert.ok(!biz.includes("למצב ההתחלה, מהתבניות"), "עדיין בונה את המפות מחדש");
+  assert.ok(biz.includes("**לא נוגעים** ב\"פרויקטים פעילים\""));
+  assert.ok(biz.includes("\"הפוקוס עכשיו\" ל-`[עוד לא ידוע]`"));
+  assert.ok(biz.includes("archive/demo/decisions.md"));
+});
+
+test("מתכון: פרויקט חדש רק לפי office-project, ואבחון נקרא אבחון", () => {
+  const s = skill("office-skill");
+  assert.ok(s.includes("office-project/SKILL.md"));
+  assert.ok(!s.includes("פותחים תיקיית פרויקט חדשה בשם קצר"));
+  const h = read(join(TEMPLATES, "mapping/business-map.html"));
+  assert.ok(h.includes("<title>אבחון העסק"));
+  assert.ok(!h.includes("/office-map"));
+  assert.ok(!read(join(TEMPLATES, "mapping/mapping-form.html")).includes("/office-map"));
+  assert.ok(!skill("office-scan").includes("המפה נבנתה"));
 });

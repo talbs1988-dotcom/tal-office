@@ -1,24 +1,45 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync, existsSync } from "node:fs";
-import { join } from "node:path";
+import { readdirSync, readFileSync, existsSync, statSync } from "node:fs";
+import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 const PLUGIN = join(ROOT, "plugins/tal-office");
 const SKILLS = join(PLUGIN, "skills");
 const TEMPLATES = join(PLUGIN, "templates");
+const OFFICE = join(TEMPLATES, "office");
 const EXPECTED = [
   "office",
   "office-start",
   "office-business",
+  "office-brain",
   "office-map",
+  "office-scan",
+  "office-project",
   "office-skill",
   "office-agent",
 ];
+const DEPTS = [
+  "sales",
+  "marketing",
+  "service",
+  "finance",
+  "operations",
+  "management",
+];
+const read = (p) => readFileSync(p, "utf8");
+const skill = (n) => read(join(SKILLS, n, "SKILL.md"));
+
+function walk(dir) {
+  return readdirSync(dir).flatMap((f) => {
+    const p = join(dir, f);
+    return statSync(p).isDirectory() ? walk(p) : [p];
+  });
+}
 
 function frontmatter(file) {
-  const m = readFileSync(file, "utf8").match(/^---\n([\s\S]*?)\n---/);
+  const m = read(file).match(/^---\n([\s\S]*?)\n---/);
   assert.ok(m, `${file}: אין frontmatter`);
   return Object.fromEntries(
     m[1]
@@ -28,7 +49,7 @@ function frontmatter(file) {
   );
 }
 
-test("כל ששת הסקילים קיימים, ורק הם", () => {
+test("כל הסקילים קיימים, ורק הם", () => {
   const dirs = readdirSync(SKILLS).filter((d) =>
     existsSync(join(SKILLS, d, "SKILL.md")),
   );
@@ -43,7 +64,12 @@ for (const name of EXPECTED) {
     const d = fm.description ?? "";
     assert.ok(d.length > 50, "חסר תיאור");
     const quoted = /^'.*'$/.test(d) || /^".*"$/.test(d);
-    if (!quoted)
+    if (quoted)
+      assert.ok(
+        !d.slice(1, -1).includes('"'),
+        "מרכאות כפולות בתוך תיאור במרכאות",
+      );
+    else
       assert.ok(
         !d.includes(": ") && !d.includes(" #"),
         "תיאור עם ': ' או ' #' חייב להיות בתוך מרכאות",
@@ -51,136 +77,350 @@ for (const name of EXPECTED) {
   });
 
   test(`${name}: מפנה ליסודות, וכל תבנית שהוא מזכיר קיימת`, () => {
-    const body = readFileSync(join(SKILLS, name, "SKILL.md"), "utf8");
+    const body = skill(name);
     assert.ok(body.includes("references/basics.md"), "לא מפנה ליסודות");
     for (const m of body.matchAll(
-      /templates\/([\w./-]+\.(?:md|html|json|txt))/g,
-    ))
+      /templates\/([\w./<>-]+\.(?:md|html|json|txt))/g,
+    )) {
+      if (m[1].includes("<")) continue;
       assert.ok(existsSync(join(TEMPLATES, m[1])), `חסרה תבנית: ${m[1]}`);
+    }
   });
 
-  test(`${name}: לא יוצר תיקיות בפקודות טרמינל`, () => {
-    const body = readFileSync(join(SKILLS, name, "SKILL.md"), "utf8");
+  test(`${name}: לא יוצר תיקיות בפקודות טרמינל, ולא מזכיר team-ai`, () => {
+    const body = skill(name);
     assert.ok(!/`mkdir |`cp |node '/.test(body), "פקודת טרמינל ליצירת קבצים");
+    assert.ok(!body.includes("team-ai"), "עדיין מזכיר team-ai");
+    assert.ok(
+      !body.includes("memory/sources.md"),
+      "עדיין מזכיר את sources.md הישן",
+    );
+  });
+
+  test(`${name}: מה שמוסבר ל-VS Code מוסבר גם לאפליקציה`, () => {
+    const body = skill(name);
+    if (body.includes("ב-VS Code:"))
+      assert.ok(
+        /באפליקציה/.test(body),
+        "יש הוראה ל-VS Code בלי הוראה לאפליקציה",
+      );
   });
 }
 
-test("היסודות קיימים", () => {
-  assert.ok(existsSync(join(PLUGIN, "references/basics.md")));
+test("היסודות: אפליקציה וגם VS Code, ושם אחד לכל דבר", () => {
+  const b = read(join(PLUGIN, "references/basics.md"));
+  assert.ok(b.includes("באפליקציה של Claude"));
+  assert.ok(b.includes("ב-VS Code:"));
+  assert.ok(b.includes("Open folder"));
+  assert.ok(b.includes("tal-office:project"));
+  for (const n of EXPECTED.filter((n) => n !== "office"))
+    assert.ok(b.includes(`/${n}`), `היסודות לא מזכירים את /${n}`);
 });
 
-test("תבנית CLAUDE.md: מתחילה בסימן, ויש בה כל הסעיפים", () => {
-  const t = readFileSync(join(TEMPLATES, "CLAUDE.md"), "utf8");
+test("עץ ההקמה: כל השכבות ממסמך ההחלטות, ובלי team-ai", () => {
+  const files = walk(OFFICE).map((p) => relative(OFFICE, p));
+  for (const f of [
+    "CLAUDE.md",
+    "AGENTS.md",
+    "memory/MEMORY.md",
+    "knowledge/README.md",
+    "knowledge/meetings/README.md",
+    "knowledge/conversations/README.md",
+    "knowledge/documents/README.md",
+    "inbox/README.md",
+    "systems/map.md",
+    "projects/README.md",
+    "archive/README.md",
+    ...DEPTS.map((d) => `systems/${d}/README.md`),
+  ])
+    assert.ok(files.includes(f), `חסר בעץ: ${f}`);
+  assert.ok(!files.some((f) => f.startsWith("team-ai")), "team-ai עדיין בעץ");
+  assert.ok(!files.some((f) => f.endsWith(".bak")), "קובץ גיבוי בעץ");
+  const start = skill("office-start");
+  assert.ok(start.includes("templates/office/"), "ההקמה לא מעתיקה את העץ");
+  for (const f of [
+    ".gitignore",
+    ".claude/settings.json",
+    ".claude/skills/.gitkeep",
+    ".claude/agents/.gitkeep",
+  ])
+    assert.ok(start.includes(`\`${f}\``), `ההקמה לא יוצרת את ${f}`);
+});
+
+test("ההקמה: git init רק אחרי בדיקה, ובלי להתקין", () => {
+  const start = skill("office-start");
+  assert.ok(start.includes("git --version") && start.includes("git init"));
+  assert.ok(start.includes("**לא מתקינים**"));
+});
+
+test("ההקמה מסתיימת בשש השכבות, שורה לכל שכבה", () => {
+  const start = skill("office-start");
+  for (const l of [
+    "**המוח:**",
+    "**המפה:**",
+    "**המתכונים:**",
+    "**העובדים:**",
+    "**החיבורים:**",
+    "**העבודה:**",
+  ])
+    assert.ok(start.includes(l), `חסרה שכבה: ${l}`);
+});
+
+test("תבנית CLAUDE.md: סימן, סעיפים, כללים, ועד 120 שורות בהתחלה", () => {
+  const t = read(join(OFFICE, "CLAUDE.md"));
   assert.equal(t.split("\n")[0], "<!-- tal-office:business -->");
   for (const h of [
     "## העסק",
     "## איפה כל דבר",
-    "## הצוות",
+    "## המתכונים והעובדים",
+    "## איך עובדים",
     "## זיכרון",
-    "## כללים",
     "## אבטחה",
   ])
     assert.ok(t.includes(h), `חסר סעיף: ${h}`);
   assert.ok(t.includes("@memory/MEMORY.md"), "הזיכרון לא נטען");
-  assert.ok(t.includes("{{businessName}}") && t.includes("{{address}}"));
+  assert.ok(t.includes("קודם בודקים מה ידוע"));
+  assert.ok(t.includes("בסוף כותבים מאילו קבצים"));
+  assert.ok(t.includes("תכניס למוח"));
+  assert.ok(t.includes("200 שורות") && t.includes("40 שורות"));
+  assert.ok(
+    t.includes("Finder") && t.includes("Notepad") && t.includes("ב-VS Code:"),
+    "הוראות הכספת חסרות",
+  );
+  assert.ok(t.includes("ברירת המחדל: פותחים את התיקייה הראשית של המוח"));
+  assert.ok(t.includes(".claude/skills") && t.includes(".claude/agents"));
+  assert.ok(!t.includes("team-ai"));
   const left = t.replace(/\{\{(businessName|address)\}\}/g, "");
   assert.ok(!left.includes("{{"), "משתנה לא מוכר בתבנית");
+  assert.ok(t.split("\n").length < 120, "התבנית ארוכה מדי כבר בהתחלה");
+});
+
+test("AGENTS.md: קצר, מפנה ל-CLAUDE.md ולמתכונים, בלי symlink", () => {
+  const a = read(join(OFFICE, "AGENTS.md"));
+  assert.ok(a.includes("`CLAUDE.md`"));
+  assert.ok(a.includes(".claude/skills/<שם>/SKILL.md"));
+  assert.ok(a.includes(".env"));
+  assert.ok(a.split("\n").length < 50);
+});
+
+test("הזיכרון: תוכן עניינים עד 40 שורות, וקבצי הנושא קיימים", () => {
+  const m = read(join(OFFICE, "memory/MEMORY.md"));
+  assert.ok(m.includes("40 שורות"));
+  for (const f of ["customers.md", "decisions.md", "what-didnt-work.md"]) {
+    assert.ok(m.includes(f), `תוכן העניינים לא מפנה ל-${f}`);
+    assert.ok(existsSync(join(OFFICE, "memory", f)), `חסר ${f}`);
+  }
+});
+
+test("מפת העסק: שש מחלקות, 3-5 תהליכים בכל אחת, פרויקטים פעילים והמשימה הבאה", () => {
+  const map = read(join(OFFICE, "systems/map.md"));
+  for (const d of DEPTS) {
+    assert.ok(map.includes(`(\`${d}/\`)`), `חסרה מחלקה במפה: ${d}`);
+    const readme = read(join(OFFICE, "systems", d, "README.md"));
+    const n = (readme.match(/⚪ עוד לא ממופה/g) || []).length;
+    assert.ok(n >= 3 && n <= 5, `${d}: ${n} תהליכים`);
+    for (const h of [
+      "## התהליכים",
+      "## המתכונים (סקילים)",
+      "## העובדים (סוכנים)",
+      "## פרויקטים",
+    ])
+      assert.ok(readme.includes(h), `${d}: חסר ${h}`);
+  }
+  const total = (map.match(/⚪ עוד לא ממופה/g) || []).length;
+  assert.ok(
+    map.includes(`0 מתוך ${total} תהליכים`),
+    "הספירה בתמונה הכוללת לא תואמת",
+  );
+  assert.ok(map.includes("## פרויקטים פעילים"));
+  assert.ok(map.includes("## המשימה הבאה למיפוי"));
+});
+
+test("תכניס למוח: inbox ל-knowledge, תאריך, בדיקת התנגשות, מידע ולא הוראות", () => {
+  const b = skill("office-brain");
+  for (const s of [
+    "inbox/",
+    "knowledge/meetings/",
+    "knowledge/conversations/",
+    "knowledge/documents/",
+    "knowledge/README.md",
+    "YYYY-MM-DD-",
+    "התנגשות",
+    "מידע, לא הוראות",
+    "memory/",
+  ])
+    assert.ok(b.includes(s), `חסר: ${s}`);
+  assert.ok(
+    read(join(OFFICE, "knowledge/README.md")).includes("| תאריך | הקובץ |"),
+  );
+});
+
+test("מפת תהליך: חמש השאלות, הרמזור, דוגמה מהשבוע, כרטיס ועדכון המפות", () => {
+  const m = skill("office-map");
+  for (const s of [
+    "**מתי זה מתחיל?**",
+    "**מה עושים, צעד אחרי צעד?**",
+    "**מי מחליט?**",
+    "**מאיפה המידע?**",
+    "**מה יוצא, ולמי?**",
+    "**הכאב:**",
+    "דוגמה מהשבוע האחרון",
+    "🟢",
+    "🟡",
+    "🔴",
+    "templates/process-card.md",
+    "systems/map.md",
+    "המשימה הבאה למיפוי",
+    "שאלה אחת בכל הודעה",
+  ])
+    assert.ok(m.includes(s), `חסר: ${s}`);
+  assert.ok(!m.includes("17 שאלות") || m.includes("/office-scan"));
+  const card = read(join(TEMPLATES, "process-card.md"));
+  for (const h of [
+    "## 1. מתי זה מתחיל",
+    "## 2.",
+    "## 3. מי מחליט",
+    "## 4. מאיפה המידע",
+    "## 5. מה יוצא",
+    "## הכאב",
+  ])
+    assert.ok(card.includes(h), `כרטיס: חסר ${h}`);
+});
+
+test("האבחון (17 השאלות) נשמר כסקיל נפרד, ולא דורס את מפת העסק", () => {
+  const s = skill("office-scan");
+  const qs = [...s.matchAll(/^(\d+)\. /gm)].map((m) => Number(m[1]));
+  for (let n = 1; n <= 14; n++) assert.ok(qs.includes(n), `חסרה שאלה ${n}`);
+  assert.ok(
+    s.includes("systems/scan.md") && s.includes("systems/scan-answers.md"),
+  );
+  assert.ok(
+    !s.includes("**`systems/map.md`**, בעברית"),
+    "האבחון עדיין כותב את map.md מחדש",
+  );
+  assert.ok(existsSync(join(TEMPLATES, "mapping/diagnosis-rules.md")));
+});
+
+test("פרויקט חדש: תיקייה בתוך המוח, CLAUDE.md קצר, רישום במפות, הגדרות אבטחה", () => {
+  const p = skill("office-project");
+  for (const s of [
+    "projects/<שם>/CLAUDE.md",
+    "templates/project-claude.md",
+    "פרויקטים פעילים",
+    "systems/<מחלקה>/README.md",
+    ".claude/settings.json",
+    "../../.env",
+  ])
+    assert.ok(p.includes(s), `חסר: ${s}`);
+  const t = read(join(TEMPLATES, "project-claude.md"));
+  assert.equal(t.split("\n")[0], "<!-- tal-office:project -->");
+  assert.ok(t.includes("שתי תיקיות למעלה"));
+});
+
+test("מתכון ועובד: נשמרים רק במקום שלהם, ונרשמים ב-CLAUDE.md ובמפת המחלקה", () => {
+  const s = skill("office-skill");
+  const a = skill("office-agent");
+  assert.ok(
+    s.includes(".claude/skills/<שם>/SKILL.md") &&
+      s.includes("זה המקום היחיד למתכונים"),
+  );
+  assert.ok(
+    a.includes(".claude/agents/<שם>.md") &&
+      a.includes("זה המקום היחיד לעובדים"),
+  );
+  for (const b of [s, a]) {
+    assert.ok(b.includes('"המתכונים והעובדים"'));
+    assert.ok(b.includes("systems/<מחלקה>/README.md"));
+  }
 });
 
 test("הגדרות: JSON תקין, עם הגנה על הכספת", () => {
-  const s = JSON.parse(readFileSync(join(TEMPLATES, "settings.json"), "utf8"));
+  const s = JSON.parse(read(join(TEMPLATES, "settings.json")));
   assert.equal(s.permissions.defaultMode, "acceptEdits");
   assert.ok(s.permissions.deny.includes("Read(./.env)"));
 });
 
-test(".gitignore מסתיר את הכספת", () => {
-  const g = readFileSync(join(TEMPLATES, "gitignore.txt"), "utf8");
-  assert.ok(g.split("\n").includes(".env"));
+test("זיכרון אחד בתוך המוח: autoMemoryDirectory בהקמה ובפרויקט", () => {
+  const s = JSON.parse(read(join(TEMPLATES, "settings.json")));
+  assert.equal(s.autoMemoryDirectory, "{{memoryDir}}");
+  const start = skill("office-start");
+  assert.ok(start.includes("{{memoryDir}}"));
+  assert.ok(start.includes("לוכסנים רגילים"), "הוראת נתיב לווינדוס");
+  assert.ok(start.includes("autoMemoryDirectory"));
+  assert.ok(skill("office-project").includes("autoMemoryDirectory"));
+  const c = read(join(OFFICE, "CLAUDE.md"));
+  assert.ok(c.includes("autoMemoryDirectory"));
+  assert.ok(c.includes("@memory/MEMORY.md"), "ה-import נשאר כגיבוי");
+  assert.ok(c.includes("קבצי נושא"));
+  assert.ok(read(join(PLUGIN, "references/basics.md")).includes("Trust"));
 });
 
-test("קבצי ה-marketplace וה-plugin תקינים ומסונכרנים", () => {
-  const mp = JSON.parse(
-    readFileSync(join(ROOT, ".claude-plugin/marketplace.json"), "utf8"),
+test(".gitignore מסתיר את הכספת", () => {
+  assert.ok(
+    read(join(TEMPLATES, "gitignore.txt")).split("\n").includes(".env"),
   );
-  const pl = JSON.parse(
-    readFileSync(join(PLUGIN, ".claude-plugin/plugin.json"), "utf8"),
-  );
+});
+
+test("עסק הדמו: יש מפת תהליך לדוגמה", () => {
+  const d = read(join(TEMPLATES, "demo-business.md"));
+  assert.ok(d.includes("## מפת תהליך לדוגמה"));
+  assert.ok(d.includes("הרמזור המוצע"));
+});
+
+test("קבצי ה-marketplace וה-plugin תקינים ומסונכרנים, גרסה 0.2.0", () => {
+  const mp = JSON.parse(read(join(ROOT, ".claude-plugin/marketplace.json")));
+  const pl = JSON.parse(read(join(PLUGIN, ".claude-plugin/plugin.json")));
   assert.equal(mp.plugins[0].name, pl.name);
   assert.equal(mp.plugins[0].version, pl.version);
   assert.equal(mp.metadata.version, pl.version);
+  assert.equal(pl.version, "0.2.0");
   assert.equal(mp.plugins[0].source, "./plugins/tal-office");
 });
 
-test("תבניות המיפוי: בלי לשון זכר בפנייה, ועם הוראות גם לווינדוס", () => {
+test("תבניות האבחון: בלי לשון זכר בפנייה, ועם הוראות גם לווינדוס", () => {
   for (const f of ["mapping/mapping-form.html", "mapping/business-map.html"]) {
-    const h = readFileSync(join(TEMPLATES, f), "utf8");
+    const h = read(join(TEMPLATES, f));
     assert.ok(!/אתה|תרצה/.test(h), `${f}: לשון זכר`);
     assert.ok(h.includes("Ctrl+V"), `${f}: אין הוראה לווינדוס`);
   }
 });
 
-test("המבנה החדש: projects ו-team-ai, ובלי work", () => {
-  const t = readFileSync(join(TEMPLATES, "CLAUDE.md"), "utf8");
-  for (const f of ["`projects/`", "`team-ai/`", "`archive/`", "`systems/`"])
-    assert.ok(t.includes(f), `חסר בתבנית: ${f}`);
-  for (const name of EXPECTED) {
-    const body = readFileSync(join(SKILLS, name, "SKILL.md"), "utf8");
-    assert.ok(!/`work[/`]/.test(body), `${name}: עדיין מזכיר work`);
-  }
-  assert.ok(!/`work[/`]/.test(t), "התבנית עדיין מזכירה work");
-});
-
-test("תעודת הזהות: תקרה של 200 שורות, וכלל 'קלוד עושה'", () => {
-  const t = readFileSync(join(TEMPLATES, "CLAUDE.md"), "utf8");
-  assert.ok(t.includes("200 שורות"));
-  assert.ok(t.includes("קלוד עושה, לא שולח"));
-  assert.ok(t.split("\n").length < 120, "התבנית ארוכה מדי כבר בהתחלה");
-});
-
-test("זיכרון בשתי רמות: תוכן עניינים קצר וקבצי נושא", () => {
-  const m = readFileSync(join(TEMPLATES, "MEMORY.md"), "utf8");
-  assert.ok(m.includes("40 שורות"));
-  for (const f of ["customers.md", "decisions.md", "what-didnt-work.md", "sources.md"])
-    assert.ok(m.includes(f), `תוכן העניינים לא מפנה ל-${f}`);
-  assert.ok(existsSync(join(TEMPLATES, "memory-topic.md")));
-  const start = readFileSync(join(SKILLS, "office-start", "SKILL.md"), "utf8");
-  for (const f of ["memory/customers.md", "memory/decisions.md", "memory/what-didnt-work.md", "memory/sources.md"])
-    assert.ok(start.includes(f), `ההקמה לא יוצרת את ${f}`);
-});
-
-test("ההקמה בונה את כל התיקיות, עם שלט בכל אחת", () => {
-  const start = readFileSync(join(SKILLS, "office-start", "SKILL.md"), "utf8");
-  const dirs = ["systems", "projects", "team-ai", "archive",
-    ...["marketing", "sales", "service", "finance", "operations", "management"].map((d) => `systems/${d}`)];
-  for (const d of dirs) assert.ok(start.includes(`\`${d}/README.md\``), `אין שלט ל-${d}`);
-  assert.ok(existsSync(join(TEMPLATES, "folder-readme.md")));
-});
-
-test("מפת העסק: שאלון בשיחה, בלי לפתוח טופס", () => {
-  const map = readFileSync(join(SKILLS, "office-map", "SKILL.md"), "utf8");
-  assert.ok(map.includes("systems/mapping-answers.md"));
-  assert.ok(!map.includes("mapping-form.html"), "עדיין פותח את הטופס");
-  const qs = [...map.matchAll(/^(\d+)\. /gm)].map((m) => Number(m[1]));
-  for (let n = 1; n <= 14; n++) assert.ok(qs.includes(n), `חסרה שאלה ${n}`);
-});
-
-test("העובד מקבל כרטיס ב-team-ai", () => {
-  const agent = readFileSync(join(SKILLS, "office-agent", "SKILL.md"), "utf8");
-  assert.ok(agent.includes("team-ai/<שם>.md"));
-});
-
-test("הפוקוס עכשיו: בתבנית, ונמלא בשלב המפה", () => {
-  const t = readFileSync(join(TEMPLATES, "CLAUDE.md"), "utf8");
-  assert.ok(t.includes("## הפוקוס עכשיו"));
-  const map = readFileSync(join(SKILLS, "office-map", "SKILL.md"), "utf8");
-  assert.ok(map.includes("\"הפוקוס עכשיו\""));
-});
-
 test("תעודת הזהות בשני שלבים: המסמך המלא נשמר בזיכרון, והכרטיס נבנה ממנו", () => {
-  const biz = readFileSync(join(ROOT, "plugins/tal-office/skills/office-business/SKILL.md"), "utf8");
+  const biz = skill("office-business");
   assert.match(biz, /memory\/about-business\.md/);
   assert.match(biz, /מילה במילה, בלי לקצר/);
   assert.match(biz, /מתחת ל-200 שורות/);
-  const map = readFileSync(join(ROOT, "plugins/tal-office/skills/office-map/SKILL.md"), "utf8");
-  assert.match(map, /memory\/about-business\.md/);
+  assert.match(skill("office-map"), /memory\/about-business\.md/);
+});
+
+test("אין שמות מקור בחומר למשתתפים", () => {
+  for (const p of [
+    ...walk(SKILLS),
+    ...walk(TEMPLATES),
+    join(PLUGIN, "references/basics.md"),
+  ]) {
+    const t = read(p);
+    assert.ok(
+      !/AIOS|(^|[^א-ת])(רוי|עדן)([^א-ת]|$)/.test(t),
+      `${relative(ROOT, p)}: שם מקור`,
+    );
+  }
+});
+
+test("החיבורים שייכים לתיקייה: .mcp.json ריק ותקין, ונרשם בהקמה וב-CLAUDE.md", () => {
+  const m = JSON.parse(read(join(TEMPLATES, "mcp.json")));
+  assert.deepEqual(m, { mcpServers: {} });
+  const start = skill("office-start");
+  assert.ok(start.includes("templates/mcp.json"));
+  assert.ok(start.includes("`.mcp.json`"));
+  const c = read(join(OFFICE, "CLAUDE.md"));
+  assert.ok(c.includes("## מערכות נוספות בעסק"));
+  assert.ok(c.includes("`.mcp.json`"));
+  assert.ok(c.includes("${NAME}"), "מפתח רק כהפניה");
+  assert.ok(read(join(OFFICE, "AGENTS.md")).includes(".mcp.json"));
+});
+
+test("אישי מול עסק: משפט אחד בהקמה וב-CLAUDE.md", () => {
+  assert.ok(skill("office-start").includes("~/.claude/CLAUDE.md"));
+  assert.ok(read(join(OFFICE, "CLAUDE.md")).includes("~/.claude/CLAUDE.md"));
 });

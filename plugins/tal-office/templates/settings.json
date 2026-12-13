@@ -1,4 +1,5 @@
 {
+  "autoMemoryDirectory": "{{memoryDir}}",
   "permissions": {
     "defaultMode": "acceptEdits",
     "deny": [

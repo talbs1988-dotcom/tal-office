@@ -1,18 +1,26 @@
 {
   "name": "tal-office",
-  "owner": { "name": "Tal Bsore" },
+  "owner": {
+    "name": "Tal Bsore"
+  },
   "metadata": {
-    "description": "המשרד: הקיט של סדנת Claude Code Business של טל בשור. מקים לבעל העסק משרד מסודר עם Claude Code, שלב אחרי שלב, בעברית",
-    "version": "0.1.2"
+    "description": "המשרד: הקיט של סדנת Claude Code Business של טל בשור. בונה לבעל העסק מוח אחד לעסק, תיקייה אחת עם שש שכבות, ועובד באפליקציה של Claude וב-VS Code, בעברית",
+    "version": "0.2.0"
   },
   "plugins": [
     {
       "name": "tal-office",
       "source": "./plugins/tal-office",
-      "description": "חמישה שלבים, פקודה לכל שלב: הקמת המשרד · להכיר את העסק · מפת העסק · סקיל ראשון · סוכן ראשון",
-      "version": "0.1.2",
+      "description": "מוח העסק בתיקייה אחת: הקמה · תעודת זהות · תכניס למוח · מפת תהליך · אבחון · פרויקט · מתכון · עובד",
+      "version": "0.2.0",
       "category": "productivity",
-      "tags": ["hebrew", "rtl", "business", "workshop", "agents"]
+      "tags": [
+        "hebrew",
+        "rtl",
+        "business",
+        "workshop",
+        "agents"
+      ]
     }
   ]
 }

@@ -367,13 +367,13 @@ test("עסק הדמו: יש מפת תהליך לדוגמה", () => {
   assert.ok(d.includes("הרמזור המוצע"));
 });
 
-test("קבצי ה-marketplace וה-plugin תקינים ומסונכרנים, גרסה 0.2.0", () => {
+test("קבצי ה-marketplace וה-plugin תקינים ומסונכרנים, גרסה 0.2.1", () => {
   const mp = JSON.parse(read(join(ROOT, ".claude-plugin/marketplace.json")));
   const pl = JSON.parse(read(join(PLUGIN, ".claude-plugin/plugin.json")));
   assert.equal(mp.plugins[0].name, pl.name);
   assert.equal(mp.plugins[0].version, pl.version);
   assert.equal(mp.metadata.version, pl.version);
-  assert.equal(pl.version, "0.2.0");
+  assert.equal(pl.version, "0.2.1");
   assert.equal(mp.plugins[0].source, "./plugins/tal-office");
 });
 

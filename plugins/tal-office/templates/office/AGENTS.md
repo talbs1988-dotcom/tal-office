@@ -11,7 +11,7 @@
 
 ## המבנה
 
-- `CLAUDE.md` תעודת הזהות · `memory/` הזיכרון · `knowledge/` החומרים · `inbox/` תיבת הדואר
+- `CLAUDE.md` תעודת הזהות · `memory/` הזיכרון · `knowledge/` החומרים
 - `systems/map.md` מפת העסק, ותיקייה לכל מחלקה עם מפת המחלקה
 - `.claude/skills/` המתכונים · `.claude/agents/` העובדים
 - `projects/` העבודה, תיקייה לכל פרויקט · `archive/` מה שנסגר

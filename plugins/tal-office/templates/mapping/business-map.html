@@ -1,6 +1,6 @@
 <!doctype html>
 <!--
-  תבנית מפת העסק. הסקיל / ה-CLAUDE.md ממלא אותה בנתוני המשתמש ושומר כ-מפת-העסק.html.
+  תבנית דף האבחון. הסקיל / ה-CLAUDE.md ממלא אותה בנתוני המשתמש ושומר כ-systems/scan.html.
   כללי מילוי:
   • החלף כל {{...}} בנתון האמיתי של המשתמש.
   • שורה <tr> לכל משימה. תג סוג: class="tag A" / "tag B" / "tag C".
@@ -16,7 +16,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>מפת העסק — {{שם_העסק}}</title>
+    <title>אבחון העסק · {{שם_העסק}}</title>
     <link
       href="https://fonts.googleapis.com/css2?family=Rubik:wght@300;400;500;600;700&family=JetBrains+Mono&display=swap"
       rel="stylesheet"
@@ -371,7 +371,7 @@
   </head>
   <body>
     <div class="wrap">
-      <div class="kicker">מפת העסק · נבנתה ב-Claude Code</div>
+      <div class="kicker">אבחון העסק · נבנה ב-Claude Code</div>
       <h1>{{שם_העסק}}</h1>
       <div class="sub">{{משפט_תיאור_קצר}}</div>
 
@@ -503,7 +503,7 @@
           "המטרה שלי: אלה המשימות הידניות שחוזרות, שהכי הייתי רוצה להוריד:\n";
         t += picked.map((p) => "- " + p).join("\n");
         t +=
-          "\n\nתעזור לי לבחור מהן משימה ראשונה אחת, ותכתוב אותה במפה (/office-map).";
+          "\n\nתעזור לי לבחור מהן משימה ראשונה אחת, ותכתוב אותה באבחון (/office-scan).";
         copyOut(t);
       }
       function copyOut(t) {

@@ -1,4 +1,5 @@
 {
+  "autoMemoryDirectory": "{{memoryDir}}",
   "permissions": {
     "defaultMode": "acceptEdits",
     "deny": [
@@ -10,7 +11,17 @@
       "Edit(./**/.env)",
       "Bash(cat .env*)",
       "Bash(type .env*)",
-      "Bash(Get-Content .env*)"
+      "Bash(Get-Content .env*)",
+      "Bash(cat ./.env*)",
+      "Bash(head .env*)",
+      "Bash(tail .env*)",
+      "Bash(less .env*)",
+      "Bash(more .env*)",
+      "Bash(grep * .env*)",
+      "Bash(sed * .env*)",
+      "Bash(awk * .env*)",
+      "Bash(source .env*)",
+      "Bash(type .\\.env*)"
     ]
   }
 }

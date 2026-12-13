@@ -5,14 +5,14 @@
   },
   "metadata": {
     "description": "המשרד: הקיט של סדנת Claude Code Business של טל בשור. בונה לבעל העסק מוח אחד לעסק, תיקייה אחת עם שש שכבות, ועובד באפליקציה של Claude וב-VS Code, בעברית",
-    "version": "0.2.0"
+    "version": "0.2.1"
   },
   "plugins": [
     {
       "name": "tal-office",
       "source": "./plugins/tal-office",
       "description": "מוח העסק בתיקייה אחת: הקמה · תעודת זהות · תכניס למוח · מפת תהליך · אבחון · פרויקט · מתכון · עובד",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "category": "productivity",
       "tags": [
         "hebrew",
